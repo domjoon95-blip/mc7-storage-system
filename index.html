@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>MC7 물자 관리 시스템</title>
+    <!-- 라이브러리 로드 (CDN) -->
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://unpkg.com/lucide@latest"></script>
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;700&display=swap');
+        
+        body { 
+            font-family: 'Inter', ui-sans-serif, system-ui, sans-serif; 
+            background-color: #0F0F11; 
+            color: white; 
+            margin: 0;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar {
+            width: 6px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb {
+            background: rgba(255, 255, 255, 0.1);
+            border-radius: 10px;
+        }
+
+        .custom-scrollbar::-webkit-scrollbar-thumb:hover {
+            background: rgba(255, 255, 255, 0.2);
+        }
+
+        input[type="number"]::-webkit-inner-spin-button,
+        input[type="number"]::-webkit-outer-spin-button {
+            -webkit-appearance: none;
+            margin: 0;
+        }
+
+        .selection\:bg-\[\#11E6D8\]::selection { background-color: #11E6D8; color: black; }
+    </style>
+</head>
+<body class="selection:bg-[#11E6D8] selection:text-black">
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useMemo } = React;
+
+        // --- 데이터 정의 ---
+        const LOCATIONS = [
+          { code: 'B5F-A-1', desc: 'B5F 왼쪽 A랙 1단', floor: 'B5F', storage: '랙', section: 'A', level: '1' },
+          { code: 'B5F-A-2', desc: 'B5F 왼쪽 A랙 2단', floor: 'B5F', storage: '랙', section: 'A', level: '2' },
+          { code: 'B5F-A-3', desc: 'B5F 왼쪽 A랙 3단', floor: 'B5F', storage: '랙', section: 'A', level: '3' },
+          { code: 'B5F-A-4', desc: 'B5F 왼쪽 A랙 4단', floor: 'B5F', storage: '랙', section: 'A', level: '4' },
+          { code: 'B5F-B-1', desc: 'B5F 오른쪽 B랙 1단', floor: 'B5F', storage: '랙', section: 'B', level: '1' },
+          { code: 'B5F-B-2', desc: 'B5F 오른쪽 B랙 2단', floor: 'B5F', storage: '랙', section: 'B', level: '2' },
+          { code: 'B5F-B-3', desc: 'B5F 오른쪽 B랙 3단', floor: 'B5F', storage: '랙', section: 'B', level: '3' },
+          { code: 'B5F-B-4', desc: 'B5F 오른쪽 B랙 4단', floor: 'B5F', storage: '랙', section: 'B', level: '4' },
+          { code: '4F-CAB-A', desc: '4층 사무실 왼쪽 캐비닛 A', floor: '4F', storage: '캐비닛', section: 'A', level: '-' },
+          { code: '4F-CAB-B', desc: '4층 사무실 오른쪽 캐비닛 B', floor: '4F', storage: '캐비닛', section: 'B', level: '-' },
+          { code: '4F-SEAT', desc: '4층 사무실 여유좌석', floor: '4F', storage: '여유좌석', section: '-', level: '-' },
+        ];
+
+        const ITEMS = [
+          { id: 'item-01', category: '행사 물자', item_name: '서큘레이터', total_qty: 6, location_code: 'B5F-A-1', status: '양호', note: '' },
+          { id: 'item-02', category: '행사 물자', item_name: 'POP 스탠드 받침', total_qty: 2, location_code: 'B5F-A-1', status: '부품 분실', note: '' },
+          { id: 'item-03', category: '프로젝트 물자', item_name: 'Y굿즈 러그', total_qty: 1, location_code: 'B5F-A-1', status: '양호', note: '' },
+          { id: 'item-04', category: '프로젝트 물자', item_name: 'Y굿즈 런치백', total_qty: 1, location_code: 'B5F-A-1', status: '양호', note: '' },
+          { id: 'item-05', category: '프로젝트 물자', item_name: 'Y맥세이프 마그넷', total_qty: 2, location_code: 'B5F-A-1', status: '양호', note: '' },
+          { id: 'item-06', category: '프로젝트 물자', item_name: 'Y캠퍼스 목걸이', total_qty: 1, location_code: 'B5F-A-1', status: '양호', note: '' },
+          { id: 'item-07', category: '프로젝트 물자', item_name: 'Y블랙 IPL 마그넷', total_qty: 5, location_code: 'B5F-A-1', status: '양호', note: '' },
+          { id: 'item-08', category: '행사 물자', item_name: '짐벌', total_qty: 2, location_code: 'B5F-A-2', status: '양호', note: '' },
+          { id: 'item-09', category: '행사 물자', item_name: '삼각대', total_qty: 2, location_code: 'B5F-A-2', status: '양호', note: '' },
+          { id: 'item-10', category: '기타 물자', item_name: '마이크', total_qty: 1, location_code: 'B5F-A-2', status: '부품 분실', note: '' },
+          { id: 'item-11', category: '기타 물자', item_name: '녹음용 마이크 팝 필터', total_qty: 1, location_code: 'B5F-A-2', status: '양호', note: '' },
+          { id: 'item-12', category: '행사 물자', item_name: '릴선', total_qty: 2, location_code: 'B5F-A-2', status: '양호', note: '' },
+          { id: 'item-13', category: '기타 물자', item_name: '뽁뽁이', total_qty: 1, location_code: 'B5F-A-2', status: '양호', note: '' },
+          { id: 'item-14', category: '행사 물자', item_name: '쟁반', total_qty: 2, location_code: 'B5F-A-2', status: '양호', note: '' },
+          { id: 'item-15', category: '행사 물자', item_name: '옷걸이', total_qty: 7, location_code: 'B5F-A-2', status: '양호', note: '' },
+          { id: 'item-16', category: '행사 물자', item_name: 'X배너 거치대', total_qty: 1, location_code: 'B5F-A-2', status: '양호', note: '' },
+          { id: 'item-17', category: '행사 물자', item_name: '철제 배너 거치대', total_qty: 1, location_code: 'B5F-A-2', status: '부품 분실', note: '' },
+          { id: 'item-18', category: '행사 물자', item_name: '차단봉 POP 거치대', total_qty: 2, location_code: 'B5F-A-2', status: '양호', note: '' },
+          { id: 'item-19', category: '행사 물자', item_name: '경광봉', total_qty: 2, location_code: 'B5F-A-2', status: '양호', note: '' },
+          { id: 'item-20', category: '문구류', item_name: '3공 펀치', total_qty: 1, location_code: 'B5F-A-3', status: '양호', note: '' },
+          { id: 'item-21', category: '문구류', item_name: '수정 테이프', total_qty: 1, location_code: 'B5F-A-3', status: '양호', note: '' },
+          { id: 'item-22', category: '행사 물자', item_name: '클릭커', total_qty: 1, location_code: 'B5F-A-3', status: '양호', note: '' },
+          { id: 'item-23', category: '행사 물자', item_name: '스위처', total_qty: 1, location_code: 'B5F-A-3', status: '양호', note: '' },
+          { id: 'item-24', category: '행사 물자', item_name: '케이블타이', total_qty: 999, location_code: 'B5F-A-3', status: '양호', note: '여유분' },
+          { id: 'item-25', category: '문구류', item_name: '클립', total_qty: 999, location_code: 'B5F-A-3', status: '양호', note: '여유분' },
+          { id: 'item-26', category: '문구류', item_name: '집게', total_qty: 999, location_code: 'B5F-A-3', status: '양호', note: '여유분' },
+          { id: 'item-27', category: '문구류', item_name: '고리', total_qty: 999, location_code: 'B5F-A-3', status: '양호', note: '여유분' },
+          { id: 'item-28', category: '문구류', item_name: '가위', total_qty: 6, location_code: 'B5F-A-3', status: '양호', note: '' },
+          { id: 'item-29', category: '문구류', item_name: '드라이버', total_qty: 2, location_code: 'B5F-A-3', status: '양호', note: '' },
+          { id: 'item-30', category: '문구류', item_name: '커터칼', total_qty: 2, location_code: 'B5F-A-3', status: '양호', note: '' },
+          { id: 'item-31', category: '문구류', item_name: '펜', total_qty: 999, location_code: 'B5F-A-3', status: '양호', note: '여유분' },
+          { id: 'item-32', category: '기타 물자', item_name: 'SD카드', total_qty: 1, location_code: 'B5F-A-3', status: '양호', note: '' },
+          { id: 'item-33', category: '행사 물자', item_name: '계수기', total_qty: 5, location_code: 'B5F-A-3', status: '양호', note: '' },
+          { id: 'item-34', category: '문구류', item_name: '스테이플러', total_qty: 2, location_code: 'B5F-A-3', status: '양호', note: '' },
+          { id: 'item-35', category: '문구류', item_name: '스테이플러 심', total_qty: 6, location_code: 'B5F-A-3', status: '양호', note: '' },
+          { id: 'item-36', category: '문구류', item_name: '딱풀', total_qty: 11, location_code: 'B5F-A-3', status: '양호', note: '' },
+          { id: 'item-37', category: '문구류', item_name: '자', total_qty: 4, location_code: 'B5F-A-3', status: '양호', note: '' },
+          { id: 'item-38', category: '문구류', item_name: '필함', total_qty: 6, location_code: 'B5F-A-3', status: '양호', note: '' },
+          { id: 'item-39', category: '문구류', item_name: '글루건', total_qty: 1, location_code: 'B5F-A-3', status: '양호', note: '' },
+          { id: 'item-40', category: '문구류', item_name: '글루건 심', total_qty: 999, location_code: 'B5F-A-3', status: '양호', note: '여유분' },
+          { id: 'item-41', category: '행사 물자', item_name: '명찰 줄', total_qty: 999, location_code: 'B5F-A-3', status: '양호', note: '여유분' },
+          { id: 'item-42', category: '문구류', item_name: '타카', total_qty: 1, location_code: 'B5F-A-3', status: '양호', note: '' },
+          { id: 'item-43', category: '문구류', item_name: '줄자', total_qty: 1, location_code: 'B5F-A-3', status: '양호', note: '' },
+          { id: 'item-44', category: '행사 물자', item_name: '무선 마이크', total_qty: 2, location_code: 'B5F-A-3', status: '양호', note: '' },
+          { id: 'item-45', category: '행사 물자', item_name: '명찰', total_qty: 999, location_code: 'B5F-A-3', status: '양호', note: '여유분' },
+          { id: 'item-46', category: '문구류', item_name: '코팅지', total_qty: 999, location_code: 'B5F-A-3', status: '양호', note: '여유분' },
+          { id: 'item-47', category: '문구류', item_name: '카드지', total_qty: 999, location_code: 'B5F-A-3', status: '양호', note: '여유분' },
+          { id: 'item-48', category: '행사 물자', item_name: 'A4 POP 거치대', total_qty: 999, location_code: 'B5F-A-3', status: '양호', note: '여유분' },
+          { id: 'item-49', category: '행사 물자', item_name: 'A5 POP 거치대', total_qty: 999, location_code: 'B5F-A-3', status: '양호', note: '여유분' },
+          { id: 'item-50', category: '행사 물자', item_name: 'A6 POP 거치대', total_qty: 999, location_code: 'B5F-A-3', status: '양호', note: '여유분' },
+          { id: 'item-51', category: '행사 물자', item_name: '네임택(스탠드)', total_qty: 999, location_code: 'B5F-A-3', status: '양호', note: '여유분' },
+          { id: 'item-52', category: '행사 물자', item_name: '테이블 스탠드', total_qty: 999, location_code: 'B5F-A-3', status: '양호', note: '여유분' },
+          { id: 'item-53', category: '행사 물자', item_name: '구급함', total_qty: 1, location_code: 'B5F-B-1', status: '유통기한 확인 필요', note: '' },
+          { id: 'item-54', category: '행사 물자', item_name: '사이드 테이블', total_qty: 4, location_code: 'B5F-B-1', status: '양호', note: '' },
+          { id: 'item-55', category: '문구류', item_name: '테이프커터', total_qty: 5, location_code: 'B5F-B-1', status: '양호', note: '' },
+          { id: 'item-56', category: '기타 물자', item_name: '노끈', total_qty: 1, location_code: 'B5F-B-1', status: '양호', note: '' },
+          { id: 'item-57', category: '문구류', item_name: '각종 테이프', total_qty: 999, location_code: 'B5F-B-1', status: '양호', note: '여유분' },
+          { id: 'item-58', category: '프로젝트 물자', item_name: 'Y쇼핑백', total_qty: 999, location_code: 'B5F-B-1', status: '양호', note: '여유분' },
+          { id: 'item-59', category: '행사 물자', item_name: '멀티탭', total_qty: 999, location_code: 'B5F-B-1', status: '양호', note: '여유분' },
+          { id: 'item-60', category: '행사 물자', item_name: 'A3 POP 스탠드', total_qty: 3, location_code: 'B5F-B-1', status: '양호', note: '1개 물자 받침 분실' },
+          { id: 'item-61', category: '프로젝트 물자', item_name: 'Y맥세이프 마그넷', total_qty: 999, location_code: 'B5F-B-2', status: '양호', note: '여유분' },
+          { id: 'item-62', category: '행사 물자', item_name: '럭키드로우 뽑기함', total_qty: 1, location_code: 'B5F-B-2', status: '스티커 제거 필요', note: '' },
+          { id: 'item-63', category: '프로젝트 물자', item_name: 'Y 쇼핑백', total_qty: 999, location_code: 'B5F-B-2', status: '양호', note: '여유분' },
+          { id: 'item-64', category: '행사 물자', item_name: '이젤', total_qty: 30, location_code: 'B5F-B-2', status: '사용 시 받침 등 확인 필요', note: '' },
+          { id: 'item-65', category: '행사 물자', item_name: '명찰 목걸이', total_qty: 999, location_code: 'B5F-B-3', status: '양호', note: '여유분' },
+          { id: 'item-66', category: '행사 물자', item_name: 'HDMI', total_qty: 3, location_code: 'B5F-B-3', status: '양호', note: '' },
+          { id: 'item-67', category: '기타 물자', item_name: '스팀 다리미', total_qty: 1, location_code: 'B5F-B-3', status: '양호', note: '' },
+          { id: 'item-68', category: '기타 물자', item_name: '우비', total_qty: 1, location_code: 'B5F-B-3', status: '양호', note: '' },
+          { id: 'item-69', category: '행사 물자', item_name: '철제배너 물통', total_qty: 7, location_code: 'B5F-B-4', status: '양호', note: '' },
+          { id: 'item-70', category: '행사 물자', item_name: '끌차', total_qty: 2, location_code: '4F-SEAT', status: '양호', note: '' },
+          { id: 'item-71', category: '행사 물자', item_name: '생수', total_qty: 999, location_code: '4F-SEAT', status: '양호', note: '여유분' },
+          { id: 'item-72', category: '프로젝트 물자', item_name: '7D 스킨 샘플', total_qty: 999, location_code: '4F-SEAT', status: '양호', note: '여유분' },
+          { id: 'item-73', category: '프로젝트 물자', item_name: '7D 사진집', total_qty: 7, location_code: '4F-SEAT', status: '양호', note: '' },
+          { id: 'item-74', category: '행사 물자', item_name: '마이크택', total_qty: 8, location_code: 'B5F-B-3', status: '양호', note: '' },
+          { id: 'item-75', category: '행사 물자', item_name: '럭키드로우 뽑기함', total_qty: 1, location_code: 'B5F-B-3', status: '양호', note: '' },
+          { id: 'item-76', category: '프로젝트 물자', item_name: 'Y아크릴 시계', total_qty: 1, location_code: '4F-SEAT', status: '양호', note: '' },
+          { id: 'item-77', category: '행사 물자', item_name: '네임택(스탠드)', total_qty: 999, location_code: 'B5F-B-3', status: '양호', note: '여유분' },
+          { id: 'item-78', category: '행사 물자', item_name: 'A6 POP 스탠드', total_qty: 999, location_code: 'B5F-B-3', status: '양호', note: '여유분' },
+          { id: 'item-79', category: '프로젝트 물자', item_name: '7D 연출용 화병', total_qty: 2, location_code: '4F-SEAT', status: '양호', note: '' },
+          { id: 'item-80', category: '문구류', item_name: '줄자', total_qty: 6, location_code: 'B5F-B-3', status: '양호', note: '' },
+          { id: 'item-81', category: '기타 물자', item_name: '공구함', total_qty: 1, location_code: 'B5F-B-3', status: '양호', note: '' },
+        ];
+
+        // --- 아이콘 컴포넌트 (Lucide) ---
+        const Icon = ({ name, size = 18, className = "" }) => {
+            const LucideIcon = lucide.icons[name];
+            if (!LucideIcon) return null;
+            return <LucideIcon size={size} className={className} />;
+        };
+
+        // --- 메인 앱 컴포넌트 ---
+        function App() {
+            const [items] = useState(ITEMS);
+            const [checkouts, setCheckouts] = useState([]);
+            const [searchTerm, setSearchTerm] = useState('');
+            const [selectedCategory, setSelectedCategory] = useState('All');
+            const [selectedLocation, setSelectedLocation] = useState('All');
+            const [sortOrder, setSortOrder] = useState(null);
+            
+            const [checkoutModal, setCheckoutModal] = useState(null);
+            const [returnModal, setReturnModal] = useState(null);
+            const [historyModal, setHistoryModal] = useState(null);
+
+            useEffect(() => {
+                const saved = localStorage.getItem('mc7_checkouts');
+                if (saved) setCheckouts(JSON.parse(saved));
+            }, []);
+
+            useEffect(() => {
+                localStorage.setItem('mc7_checkouts', JSON.stringify(checkouts));
+            }, [checkouts]);
+
+            const categories = useMemo(() => ['All', ...new Set(items.map(i => i.category))], [items]);
+            
+            const getRemainingQty = (itemId) => {
+                const item = items.find(i => i.id === itemId);
+                const activeQty = checkouts
+                    .filter(c => c.itemId === itemId && !c.returned)
+                    .reduce((sum, c) => sum + c.checkout_qty, 0);
+                return item.total_qty - activeQty;
+            };
+
+            const filteredItems = useMemo(() => {
+                let res = items.filter(i => 
+                    i.item_name.toLowerCase().includes(searchTerm.toLowerCase()) &&
+                    (selectedCategory === 'All' || i.category === selectedCategory) &&
+                    (selectedLocation === 'All' || i.location_code === selectedLocation)
+                );
+                if (sortOrder) res.sort((a,b) => sortOrder === 'asc' ? getRemainingQty(a.id) - getRemainingQty(b.id) : getRemainingQty(b.id) - getRemainingQty(a.id));
+                return res;
+            }, [searchTerm, selectedCategory, selectedLocation, sortOrder, checkouts]);
+
+            const handleCheckout = (itemId, borrower, qty) => {
+                const newRecord = {
+                    id: Date.now().toString(),
+                    itemId,
+                    borrower_name: borrower,
+                    checkout_qty: qty,
+                    checkout_date: new Date().toLocaleString('ko-KR'),
+                    returned: false
+                };
+                setCheckouts([newRecord, ...checkouts]);
+                setCheckoutModal(null);
+            };
+
+            const handleReturn = (recordId) => {
+                setCheckouts(checkouts.map(c => 
+                    c.id === recordId ? { ...c, returned: true, returned_date: new Date().toLocaleString('ko-KR') } : c
+                ));
+            };
+
+            return (
+                <div className="min-h-screen bg-[#0F0F11] text-white font-sans">
+                    <header className="border-b border-white/5 bg-[#16161A] sticky top-0 z-30">
+                        <div className="max-w-7xl mx-auto px-6 h-20 flex items-center justify-between">
+                            <div className="flex items-center gap-3">
+                                <div className="w-10 h-10 rounded-xl bg-[#11E6D8]/10 flex items-center justify-center border border-[#11E6D8]/20 text-[#11E6D8]">
+                                    <Icon name="Package" size={24} />
+                                </div>
+                                <h1 className="text-xl font-bold tracking-tight">
+                                    대학내일 마케팅커뮤니케이션7팀 <span className="text-[#11E6D8]">물자 관리 시스템</span>
+                                </h1>
+                            </div>
+                            <button onClick={() => confirm('초기화하시겠습니까?') && setCheckouts([])} className="text-xs text-white/20 hover:text-red-400 flex items-center gap-1.5 px-3 py-1.5 rounded-lg hover:bg-red-400/10">
+                                <Icon name="Trash2" size={14} /> 시스템 초기화
+                            </button>
+                        </div>
+                    </header>
+
+                    <main className="max-w-7xl mx-auto px-6 py-8">
+                        <section className="bg-[#16161A] rounded-2xl border border-white/5 p-6 mb-8 shadow-2xl grid grid-cols-1 md:grid-cols-4 gap-6">
+                            <div className="space-y-2">
+                                <label className="text-[10px] uppercase tracking-widest text-white/40 font-bold">물품명 검색</label>
+                                <div className="relative">
+                                    <Icon name="Search" size={18} className="absolute left-3 top-1/2 -translate-y-1/2 text-white/20" />
+                                    <input placeholder="물품명을 입력하세요..." value={searchTerm} onChange={e=>setSearchTerm(e.target.value)} className="w-full bg-[#1F1F24] border border-white/5 rounded-xl py-2.5 pl-10 pr-4 focus:outline-none focus:border-[#11E6D8]/50 transition-all"/>
+                                </div>
+                            </div>
+                            <div className="space-y-2">
+                                <label className="text-[10px] uppercase tracking-widest text-white/40 font-bold">카테고리</label>
+                                <select value={selectedCategory} onChange={e=>setSelectedCategory(e.target.value)} className="w-full bg-[#1F1F24] border border-white/5 rounded-xl py-2.5 px-4 focus:outline-none focus:border-[#11E6D8]/50 transition-all appearance-none cursor-pointer">
+                                    {categories.map(c => <option key={c} value={c}>{c === 'All' ? '전체 카테고리' : c}</option>)}
+                                </select>
+                            </div>
+                            <div className="space-y-2">
+                                <label className="text-[10px] uppercase tracking-widest text-white/40 font-bold">보관 위치</label>
+                                <select value={selectedLocation} onChange={e=>setSelectedLocation(e.target.value)} className="w-full bg-[#1F1F24] border border-white/5 rounded-xl py-2.5 px-4 focus:outline-none focus:border-[#11E6D8]/50 transition-all appearance-none cursor-pointer">
+                                    <option value="All">전체 위치</option>
+                                    {LOCATIONS.map(l => <option key={l.code} value={l.code}>{l.code}</option>)}
+                                </select>
+                            </div>
+                            <div className="space-y-2">
+                                <label className="text-[10px] uppercase tracking-widest text-white/40 font-bold">잔여 수량 정렬</label>
+                                <button onClick={() => setSortOrder(sortOrder === 'asc' ? 'desc' : 'asc')} className="w-full bg-[#1F1F24] border border-white/5 rounded-xl py-2.5 px-4 flex items-center justify-between hover:bg-[#25252B] transition-all">
+                                    <span className="text-sm">{sortOrder === 'asc' ? '적은 순' : sortOrder === 'desc' ? '많은 순' : '기본 정렬'}</span>
+                                    {sortOrder === 'asc' ? <Icon name="ChevronUp" size={16} /> : <Icon name="ChevronDown" size={16} />}
+                                </button>
+                            </div>
+                        </section>
+
+                        <div className="bg-[#16161A] rounded-2xl border border-white/5 overflow-hidden shadow-2xl overflow-x-auto">
+                            <table className="w-full text-left border-collapse">
+                                <thead className="bg-[#1F1F24]/50 border-bottom border-white/5">
+                                    <tr>
+                                        <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-white/30">물품명</th>
+                                        <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-white/30">카테고리</th>
+                                        <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-white/30 text-center">총 수량</th>
+                                        <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-white/30 text-center">잔여 수량</th>
+                                        <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-white/30">보관 위치</th>
+                                        <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-white/30">상태</th>
+                                        <th className="px-6 py-4 text-[11px] font-bold uppercase tracking-wider text-white/30">작업</th>
+                                    </tr>
+                                </thead>
+                                <tbody className="divide-y divide-white/5">
+                                    {filteredItems.map(item => {
+                                        const rem = getRemainingQty(item.id);
+                                        const active = checkouts.filter(c => c.itemId === item.id && !c.returned);
+                                        return (
+                                            <tr key={item.id} className="hover:bg-white/[0.02] transition-colors group">
+                                                <td className="px-6 py-5">
+                                                    <div className="flex flex-col">
+                                                        <span className="font-semibold text-white/90">{item.item_name}</span>
+                                                        <span className="text-xs text-white/30 mt-0.5">{item.note}</span>
+                                                    </div>
+                                                </td>
+                                                <td className="px-6 py-5"><span className="text-xs px-2 py-1 rounded-md bg-white/5 text-white/60">{item.category}</span></td>
+                                                <td className="px-6 py-5 text-center font-mono text-white/40">{item.total_qty}</td>
+                                                <td className="px-6 py-5 text-center"><span className={`font-mono font-bold ${rem === 0 ? 'text-red-400' : 'text-[#11E6D8]'}`}>{rem}</span></td>
+                                                <td className="px-6 py-5 text-xs text-white/60">{item.location_code}</td>
+                                                <td className="px-6 py-5">
+                                                    <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full border ${item.status === '양호' ? 'bg-[#11E6D8]/10 text-[#11E6D8] border-[#11E6D8]/20' : 'bg-orange-500/10 text-orange-500 border-orange-500/20'}`}>{item.status}</span>
+                                                </td>
+                                                <td className="px-6 py-5 flex gap-2">
+                                                    <button onClick={()=>setCheckoutModal(item)} disabled={rem===0} className="p-2 rounded-lg bg-[#11E6D8]/10 text-[#11E6D8] hover:bg-[#11E6D8] hover:text-black transition-all disabled:opacity-20"><Icon name="ArrowUpRight" size={18} /></button>
+                                                    <button onClick={()=>setReturnModal(item)} disabled={active.length===0} className="p-2 rounded-lg bg-white/5 text-white/60 hover:bg-white/10 hover:text-white transition-all disabled:opacity-20"><Icon name="ArrowDownLeft" size={18} /></button>
+                                                    <button onClick={()=>setHistoryModal(item)} className="p-2 rounded-lg bg-white/5 text-white/60 hover:bg-white/10 hover:text-white transition-all"><Icon name="History" size={18} /></button>
+                                                </td>
+                                            </tr>
+                                        );
+                                    })}
+                                </tbody>
+                            </table>
+                        </div>
+                    </main>
+
+                    {/* Modals */}
+                    {checkoutModal && (
+                        <Modal title="물품 반출 신청" onClose={()=>setCheckoutModal(null)}>
+                            <div className="space-y-6">
+                                <div className="p-4 rounded-xl bg-white/5 border border-white/5">
+                                    <p className="text-xs text-white/40 uppercase tracking-wider font-bold mb-1">선택 물품</p>
+                                    <p className="font-bold text-lg">{checkoutModal.item_name}</p>
+                                </div>
+                                <div className="space-y-4">
+                                    <div className="space-y-2">
+                                        <label className="text-xs text-white/40 font-bold">반출 인원 (성함)</label>
+                                        <input id="borrower" autoFocus placeholder="이름을 입력하세요" className="w-full bg-[#1F1F24] border border-white/5 rounded-xl py-3 px-4 outline-none focus:border-[#11E6D8]/50"/>
+                                    </div>
+                                    <div className="space-y-2">
+                                        <label className="text-xs text-white/40 font-bold">반출 수량</label>
+                                        <input id="qty" type="number" defaultValue="1" className="w-full bg-[#1F1F24] border border-white/5 rounded-xl py-3 px-4 outline-none text-center font-mono text-2xl font-bold text-[#11E6D8] focus:border-[#11E6D8]/50"/>
+                                    </div>
+                                </div>
+                                <div className="flex gap-3 pt-4">
+                                    <button onClick={()=>setCheckoutModal(null)} className="flex-1 py-3 rounded-xl bg-white/5 font-bold hover:bg-white/10">취소</button>
+                                    <button onClick={()=>{
+                                        const b = document.getElementById('borrower').value;
+                                        const q = parseInt(document.getElementById('qty').value);
+                                        const rem = getRemainingQty(checkoutModal.id);
+                                        if(!b.trim() || q <= 0 || q > rem) return alert('입력값을 확인하세요 (잔여 수량 초과 등)');
+                                        handleCheckout(checkoutModal.id, b, q);
+                                    }} className="flex-1 py-3 rounded-xl bg-[#11E6D8] text-black font-bold hover:brightness-110">반출 확인</button>
+                                </div>
+                            </div>
+                        </Modal>
+                    )}
+
+                    {returnModal && (
+                        <Modal title="물품 반납 처리" onClose={()=>setReturnModal(null)}>
+                            <div className="space-y-4">
+                                <p className="text-sm text-white/40 mb-4">반납할 반출 내역을 선택해주세요.</p>
+                                <div className="max-h-[300px] overflow-y-auto space-y-2 pr-2 custom-scrollbar">
+                                    {checkouts.filter(c => c.itemId === returnModal.id && !c.returned).map(record => (
+                                        <div key={record.id} className="p-4 rounded-xl bg-white/5 border border-white/5 flex items-center justify-between group hover:border-[#11E6D8]/30 transition-all">
+                                            <div>
+                                                <div className="flex items-center gap-2 mb-1">
+                                                    <span className="font-bold text-white/90">{record.borrower_name}</span>
+                                                    <span className="text-[10px] px-1.5 py-0.5 rounded bg-[#11E6D8]/10 text-[#11E6D8] font-mono">{record.checkout_qty}개</span>
+                                                </div>
+                                                <p className="text-[10px] text-white/30 font-mono">{record.checkout_date}</p>
+                                            </div>
+                                            <button onClick={()=>handleReturn(record.id)} className="px-4 py-2 rounded-lg bg-[#11E6D8]/10 text-[#11E6D8] text-xs font-bold hover:bg-[#11E6D8] hover:text-black">반납 처리</button>
+                                        </div>
+                                    ))}
+                                </div>
+                                <button onClick={()=>setReturnModal(null)} className="w-full py-3 rounded-xl bg-white/5 font-bold hover:bg-white/10 mt-4">닫기</button>
+                            </div>
+                        </Modal>
+                    )}
+
+                    {historyModal && (
+                        <Modal title={`${historyModal.item_name} 반출 이력`} onClose={()=>setHistoryModal(null)}>
+                            <div className="max-h-[400px] overflow-y-auto space-y-3 pr-2 custom-scrollbar">
+                                {checkouts.filter(c => c.itemId === historyModal.id).map(record => (
+                                    <div key={record.id} className={`p-4 rounded-xl border ${record.returned ? 'bg-white/[0.02] border-white/5' : 'bg-[#11E6D8]/5 border-[#11E6D8]/20'}`}>
+                                        <div className="flex justify-between items-start mb-2">
+                                            <div>
+                                                <div className="flex items-center gap-2">
+                                                    <span className="font-bold text-white/90">{record.borrower_name}</span>
+                                                    <span className="text-xs text-white/40">({record.checkout_qty}개)</span>
+                                                </div>
+                                                <p className="text-[10px] text-white/30 font-mono mt-0.5">반출: {record.checkout_date}</p>
+                                            </div>
+                                            <span className={`text-[10px] font-bold px-2 py-0.5 rounded-full ${record.returned ? 'bg-white/5 text-white/30' : 'bg-[#11E6D8]/20 text-[#11E6D8]'}`}>{record.returned ? '반납완료' : '반출중'}</span>
+                                        </div>
+                                        {record.returned && <p className="text-[10px] text-white/30 font-mono pt-2 border-t border-white/5">반납: {record.returned_date}</p>}
+                                    </div>
+                                ))}
+                                {checkouts.filter(c => c.itemId === historyModal.id).length === 0 && <p className="py-12 text-center text-white/20">이력이 없습니다.</p>}
+                            </div>
+                            <button onClick={()=>setHistoryModal(null)} className="w-full py-3 rounded-xl bg-white/5 font-bold hover:bg-white/10 mt-4">닫기</button>
+                        </Modal>
+                    )}
+                </div>
+            );
+        }
+
+        function Modal({ children, onClose, title }) {
+            return (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-6">
+                    <div onClick={onClose} className="absolute inset-0 bg-black/80 backdrop-blur-sm"></div>
+                    <div className="relative w-full max-w-lg bg-[#16161A] border border-white/10 rounded-2xl shadow-2xl overflow-hidden">
+                        <div className="px-6 py-4 border-b border-white/5 flex items-center justify-between bg-[#1F1F24]/50">
+                            <h3 className="font-bold text-white/90">{title}</h3>
+                            <button onClick={onClose} className="text-white/20 hover:text-white"><Icon name="X" size={20} /></button>
+                        </div>
+                        <div className="p-6">{children}</div>
+                    </div>
+                </div>
+            );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<App />);
+    </script>
+</body>
+</html>
